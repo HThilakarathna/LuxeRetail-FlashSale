@@ -1,0 +1,42 @@
+
+# Java build files
+target/
+*.class
+*.jar
+
+# React build files
+node_modules/
+dist/
+
+# Secrets and credentials
+.env
+.env.*
+!.env.example
+*.dpapi
+*.pem
+*.key
+*.p12
+*.jks
+secrets/
+credentials.json
+
+# IDE files
+.idea/
+.vscode/
+*.iml
+
+# Temporary files
+*.log
+*.tmp
+*.bak
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+
+*.zip
+*.backup
+*.backup.*
+*.old
+
