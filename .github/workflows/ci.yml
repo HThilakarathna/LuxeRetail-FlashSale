@@ -121,3 +121,16 @@ jobs:
       - name: Verify Docker Image
         run: docker image inspect luxeretail/${{ matrix.service }}:${{ github.sha }}
 
+
+      - name: Trivy Security Scan
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          scan-type: image
+          image-ref: luxeretail/${{ matrix.service }}:${{ github.sha }}
+          format: table
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          exit-code: '1'
+          ignore-unfixed: false
+          timeout: '10m'
+
