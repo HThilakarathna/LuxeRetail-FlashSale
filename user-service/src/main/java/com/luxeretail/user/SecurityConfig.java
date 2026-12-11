@@ -15,7 +15,10 @@ public class SecurityConfig {
             HttpSecurity http) throws Exception {
 
         http
-            .csrf(csrf -> csrf.disable())
+            .csrf(csrf -> csrf.ignoringRequestMatchers(
+                    "/api/users/register",
+                    "/api/users/login"
+                ))
             .sessionManagement(session ->
                 session.sessionCreationPolicy(
                     SessionCreationPolicy.STATELESS
@@ -36,3 +39,4 @@ public class SecurityConfig {
         return http.build();
     }
 }
+
