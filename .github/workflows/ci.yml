@@ -85,3 +85,39 @@ jobs:
 
 
 
+
+  docker-build:
+    name: Docker Build - ${{ matrix.service }}
+    needs: sonar-quality-gate
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    permissions:
+      contents: read
+
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        service:
+          - discovery-server
+          - product-service
+          - inventory-service
+          - order-service
+          - user-service
+          - flash-sale-service
+
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+
+      - name: Build Docker Image
+        run: |
+          docker build --pull \
+            -t luxeretail/${{ matrix.service }}:${{ github.sha }} \
+            ./${{ matrix.service }}
+
+      - name: Verify Docker Image
+        run: docker image inspect luxeretail/${{ matrix.service }}:${{ github.sha }}
+
