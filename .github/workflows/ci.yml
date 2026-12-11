@@ -41,3 +41,44 @@ jobs:
       - name: Maven Build and Test
         working-directory: ${{ matrix.service }}
         run: mvn -B clean verify
+
+  sonar-quality-gate:
+    name: SonarQube Quality Gate
+    needs: build-and-test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Build All Microservices
+        run: mvn -B clean install
+
+      - name: SonarQube Authentication
+        uses: SonarSource/sonarqube-auth-action@v1.2
+        id: auth
+
+      - name: SonarQube Analysis
+        run: |
+          mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:sonar \
+            -Dsonar.host.url=https://sonarcloud.io \
+            -Dsonar.organization=${{ steps.auth.outputs.organization }} \
+            -Dsonar.projectKey=${{ steps.auth.outputs.project-key }} \
+            -Dsonar.qualitygate.wait=true \
+            -Dsonar.qualitygate.timeout=300
+
