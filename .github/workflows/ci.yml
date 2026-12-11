@@ -25,7 +25,7 @@ jobs:
           - inventory-service
           - order-service
           - user-service
-          - flashsale-service
+          - flash-sale-service
 
     steps:
       - name: Checkout Source Code
