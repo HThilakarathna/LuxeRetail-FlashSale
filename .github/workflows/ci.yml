@@ -95,6 +95,7 @@ jobs:
 
     permissions:
       contents: read
+      id-token: write
 
     strategy:
       fail-fast: false
@@ -134,3 +135,42 @@ jobs:
           ignore-unfixed: false
           timeout: '10m'
 
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e
+        with:
+          role-to-assume: arn:aws:iam::054886546912:role/LuxeRetailGitHubECRRole
+          aws-region: ap-southeast-2
+
+      - name: Push Image to Amazon ECR
+        shell: bash
+        env:
+          SERVICE: ${{ matrix.service }}
+        run: |
+          set -euo pipefail
+
+          ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
+          REGISTRY="${ACCOUNT_ID}.dkr.ecr.ap-southeast-2.amazonaws.com"
+
+          REPOSITORY="$SERVICE"
+
+          if [ "$SERVICE" = "discovery-server" ]; then
+            REPOSITORY="discovery-service"
+          fi
+
+          TAG="${GITHUB_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+
+          aws ecr get-login-password --region ap-southeast-2 |
+            docker login --username AWS --password-stdin "$REGISTRY"
+
+          IMAGE="$REGISTRY/luxeretail/$REPOSITORY:$TAG"
+
+          docker tag "luxeretail/$SERVICE:$GITHUB_SHA" "$IMAGE"
+
+          docker push "$IMAGE"
+
+          aws ecr describe-images \
+            --repository-name "luxeretail/$REPOSITORY" \
+            --image-ids imageTag="$TAG" \
+            --region ap-southeast-2
+
+          docker logout "$REGISTRY"
