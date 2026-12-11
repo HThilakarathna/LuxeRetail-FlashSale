@@ -8,6 +8,7 @@ COPY src ./src
 RUN mvn -B clean package -DskipTests
 
 FROM eclipse-temurin:21-jre
+RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 
@@ -18,3 +19,4 @@ USER 10001:10001
 EXPOSE 8083
 
 ENTRYPOINT ["java", "-jar", "app.jar"]
+
