@@ -5,7 +5,13 @@ WORKDIR /app
 COPY pom.xml .
 COPY src ./src
 
-RUN mvn -B clean package -DskipTests
+RUN for delay in 0 60 120; do \
+      sleep "$delay"; \
+      if mvn -B -U clean package -DskipTests; then \
+        exit 0; \
+      fi; \
+    done; \
+    exit 1
 
 FROM eclipse-temurin:21-jre
 RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
