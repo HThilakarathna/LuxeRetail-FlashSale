@@ -1,5 +1,6 @@
 package com.luxeretail.order;
 
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -92,9 +93,12 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain securityFilterChain(
+            HttpSecurity http,
+            @Qualifier("orderCorsSource") CorsConfigurationSource orderCorsSource) throws Exception {
         http
-            .cors(Customizer.withDefaults())
+            .cors(cors -> cors.configurationSource(orderCorsSource))
+            // Safe for stateless REST API: auth uses Authorization: Bearer JWT (no session/auth cookies).
             .csrf(csrf -> csrf.ignoringRequestMatchers("/api/orders/**"))
             .sessionManagement(session ->
                 session.sessionCreationPolicy(SessionCreationPolicy.STATELESS)

@@ -110,6 +110,7 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
             .cors(Customizer.withDefaults())
+            // Safe for stateless REST API: auth uses Authorization: Bearer JWT (no session/auth cookies).
             .csrf(csrf -> csrf.ignoringRequestMatchers(
                 "/api/users/**"
             ))
