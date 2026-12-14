@@ -25,29 +25,31 @@ export default function ProductDetailPage() {
     const controller = new AbortController()
 
     Promise.all([
-      fetchProductById(numericId, controller.signal),
+      fetchProductById(numericId, controller.signal).catch((err) => ({ __error: err })),
       fetchProductStock(numericId, controller.signal).catch(() => null)
     ])
       .then(([prodRes, stockRes]) => {
-        setNotFound(false)
-        setProduct(prodRes.data)
         if (stockRes?.data?.availableStock !== undefined) {
           setLiveStock(stockRes.data.availableStock)
         }
-      })
-      .catch((err) => {
-        if (err?.name !== 'CanceledError' && err?.code !== 'ERR_CANCELED') {
-          if (err?.response?.status === 404) {
+        if (prodRes?.__error) {
+          const err = prodRes.__error
+          if (err?.name !== 'CanceledError' && err?.code !== 'ERR_CANCELED' && err?.response?.status === 404) {
             setNotFound(true)
           }
+          return
         }
+        setNotFound(false)
+        setProduct(prodRes.data)
       })
       .finally(() => setLoading(false))
 
     return () => controller.abort()
   }, [numericId])
 
-  if (loading) {
+  const resolvedProduct = product || products.find((p) => p.id === numericId) || null
+
+  if (loading && !resolvedProduct) {
     return (
       <div className="container main-content">
         <div className="detail-grid">
@@ -58,7 +60,7 @@ export default function ProductDetailPage() {
     )
   }
 
-  if (notFound || !product) {
+  if (!resolvedProduct && notFound) {
     return (
       <div className="container main-content">
         <div className="empty-state">
@@ -74,18 +76,23 @@ export default function ProductDetailPage() {
     )
   }
 
-  const available = liveStock ?? stockMap[product.id] ?? 0
-  const inCart = cart[product.id] || 0
+  const activeProduct = resolvedProduct
+  if (!activeProduct) {
+    return null
+  }
+
+  const available = liveStock ?? stockMap[activeProduct.id] ?? 0
+  const inCart = cart[activeProduct.id] || 0
   const remainingAddable = Math.max(0, Math.min(available, 20) - inCart)
-  const offer = getActiveOffer(product.id)
-  const effectivePrice = getEffectivePrice(product)
-  const related = products.filter((p) => p.id !== product.id).slice(0, 4)
+  const offer = getActiveOffer(activeProduct.id)
+  const effectivePrice = getEffectivePrice(activeProduct)
+  const related = products.filter((p) => p.id !== activeProduct.id).slice(0, 4)
 
   const handleAdd = () => {
     const chosen = Math.min(qty, remainingAddable)
     if (chosen <= 0) return
-    addItem(product.id, available, chosen)
-    notify(`Added ${chosen} × ${product.name} to cart.`, 'success')
+    addItem(activeProduct.id, available, chosen)
+    notify(`Added ${chosen} × ${activeProduct.name} to cart.`, 'success')
   }
 
   return (
@@ -97,15 +104,15 @@ export default function ProductDetailPage() {
       <div className="detail-grid">
         <div className="detail-media">
           <img
-            src={sanitizeImageUrl(product.imageUrl, product.id)}
-            alt={product.name}
+            src={sanitizeImageUrl(activeProduct.imageUrl, activeProduct.id)}
+            alt={activeProduct.name}
           />
         </div>
 
         <div className="surface-card">
-          <span className="eyebrow">{product.category || 'Premium Electronics'}</span>
+          <span className="eyebrow">{activeProduct.category || 'Premium Electronics'}</span>
           <h1 className="display-title" style={{ fontSize: 'clamp(30px, 4vw, 44px)' }}>
-            {product.name}
+            {activeProduct.name}
           </h1>
 
           <div className="price-row" style={{ marginBottom: 16 }}>
@@ -115,7 +122,7 @@ export default function ProductDetailPage() {
             {offer && (
               <>
                 <span className="price-original" style={{ fontSize: 16 }}>
-                  {formatCurrency(product.price)}
+                  {formatCurrency(activeProduct.price)}
                 </span>
                 <span className="status-badge warn">Save {offer.discountPercentage}%</span>
               </>
@@ -123,7 +130,7 @@ export default function ProductDetailPage() {
           </div>
 
           <p style={{ color: 'var(--text-secondary)', marginBottom: 20 }}>
-            {product.description || 'Engineered for reliability, backed by real-time microservice stock control.'}
+            {activeProduct.description || 'Engineered for reliability, backed by real-time microservice stock control.'}
           </p>
 
           <div style={{ marginBottom: 20 }}>

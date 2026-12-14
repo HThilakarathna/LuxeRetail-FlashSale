@@ -21,7 +21,7 @@ export default function ProfilePage() {
         setName(res.data.name || '')
       })
       .catch((err) => {
-        if (err?.name !== 'CanceledError' && err?.code !== 'ERR_CANCELED') {
+        if (err?.name !== 'CanceledError' && err?.code !== 'ERR_CANCELED' && err?.response?.status !== 404) {
           notify(extractErrorMessage(err), 'error')
         }
       })
