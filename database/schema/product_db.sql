@@ -31,6 +31,9 @@ CREATE TABLE public.products (
     id integer NOT NULL,
     name character varying(150) NOT NULL,
     price numeric(10,2) NOT NULL,
+    category character varying(80) DEFAULT 'Audio'::character varying NOT NULL,
+    description text DEFAULT ''::text NOT NULL,
+    image_url text DEFAULT ''::text NOT NULL,
     CONSTRAINT products_price_check CHECK ((price >= (0)::numeric))
 );
 

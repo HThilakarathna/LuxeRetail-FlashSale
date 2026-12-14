@@ -1,5 +1,8 @@
 server:
   port: 8081
+  error:
+    include-stacktrace: never
+    include-exception: false
 
 spring:
   application:

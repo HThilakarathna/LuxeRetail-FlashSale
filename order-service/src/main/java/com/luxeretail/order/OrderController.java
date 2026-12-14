@@ -1,57 +1,61 @@
 package com.luxeretail.order;
 
-import org.springframework.web.bind.annotation.*;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.web.client.RestTemplate;
-import org.springframework.web.client.HttpClientErrorException;
-import org.springframework.web.client.RestClientException;
-import org.springframework.cloud.client.circuitbreaker.CircuitBreakerFactory;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
-import org.springframework.dao.DataAccessException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cloud.client.circuitbreaker.CircuitBreakerFactory;
+import org.springframework.dao.DataAccessException;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestTemplate;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/orders")
 public class OrderController {
 
-    private static final Logger log =
-        LoggerFactory.getLogger(OrderController.class);
+    private static final Logger log = LoggerFactory.getLogger(OrderController.class);
+    private static final int MAX_ORDER_QUANTITY = 20;
+    private static final Set<String> ALLOWED_ORDER_STATUSES = Set.of(
+        "PENDING", "CONFIRMED", "PROCESSING", "SHIPPED", "DELIVERED", "CANCELLED"
+    );
 
     private final JdbcTemplate jdbcTemplate;
     private final RestTemplate restTemplate;
     private final CircuitBreakerFactory<?, ?> circuitBreakerFactory;
     private final PricingService pricingService;
-
-    @org.springframework.beans.factory.annotation.Value("${INTERNAL_API_KEY}")
-    private String internalApiKey;
-
-    private org.springframework.http.HttpEntity<Void> internalRequest() {
-        org.springframework.http.HttpHeaders headers =
-            new org.springframework.http.HttpHeaders();
-
-        headers.set("X-Internal-Key", internalApiKey);
-
-        return new org.springframework.http.HttpEntity<Void>(headers);
-    }
+    private final String internalApiKey;
 
     public OrderController(
             JdbcTemplate jdbcTemplate,
             RestTemplate restTemplate,
             CircuitBreakerFactory<?, ?> circuitBreakerFactory,
-            PricingService pricingService) {
-
+            PricingService pricingService,
+            @Value("${INTERNAL_API_KEY}") String internalApiKey) {
         this.jdbcTemplate = jdbcTemplate;
         this.restTemplate = restTemplate;
         this.circuitBreakerFactory = circuitBreakerFactory;
         this.pricingService = pricingService;
+        this.internalApiKey = internalApiKey;
+    }
+
+    private HttpEntity<Void> internalRequest() {
+        HttpHeaders headers = new HttpHeaders();
+        headers.set("X-Internal-Key", internalApiKey);
+        return new HttpEntity<>(headers);
     }
 
     @GetMapping
@@ -72,20 +76,54 @@ public class OrderController {
             """, UUID.fromString(jwt.getSubject()));
     }
 
+    @GetMapping("/{orderId}")
+    public Map<String, Object> getOrderById(
+            @PathVariable UUID orderId,
+            @AuthenticationPrincipal Jwt jwt) {
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList("""
+            SELECT
+                order_id AS "orderId",
+                user_id AS "userId",
+                product_id AS "productId",
+                quantity,
+                status,
+                original_price AS "originalPrice",
+                discount_percentage AS "discountPercentage",
+                unit_price AS "unitPrice",
+                total_amount AS "totalAmount",
+                created_at AS "createdAt"
+            FROM orders
+            WHERE order_id = ?
+            """, orderId);
+
+        if (rows.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found");
+        }
+
+        Map<String, Object> order = rows.get(0);
+        UUID ownerId = (UUID) order.get("userId");
+        boolean isAdmin = "ADMIN".equals(jwt.getClaimAsString("role"));
+        if (!isAdmin && (ownerId == null || !ownerId.equals(UUID.fromString(jwt.getSubject())))) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied to order");
+        }
+
+        return order;
+    }
+
     @PostMapping
     public Map<String, Object> createOrder(
             @RequestParam int productId,
             @RequestParam int quantity,
             @AuthenticationPrincipal Jwt jwt) {
 
-        if (productId <= 0 || quantity <= 0) {
+        if (productId <= 0 || quantity <= 0 || quantity > MAX_ORDER_QUANTITY) {
             throw new ResponseStatusException(
-                HttpStatus.BAD_REQUEST, "Invalid order"
+                HttpStatus.BAD_REQUEST,
+                "Order quantity must be between 1 and " + MAX_ORDER_QUANTITY
             );
         }
 
         PricingService.PriceDetails price;
-
         try {
             price = pricingService.calculate(productId, quantity);
         } catch (RestClientException ex) {
@@ -112,9 +150,7 @@ public class OrderController {
             price.totalAmount()
         );
 
-        String base =
-            "http://inventory-service/api/reservations";
-
+        String base = "http://inventory-service/api/reservations";
         String reserveUrl = base + "/reserve"
             + "?reservationId=" + orderId
             + "&productId=" + productId
@@ -150,9 +186,7 @@ public class OrderController {
 
         if (!reserved) {
             cancelPending(orderId);
-            throw new ResponseStatusException(
-                HttpStatus.CONFLICT, "Insufficient stock"
-            );
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Insufficient stock");
         }
 
         try {
@@ -163,24 +197,18 @@ public class OrderController {
                 """, orderId);
 
             if (updated != 1) {
-                throw new IllegalStateException(
-                    "Order confirmation failed"
-                );
+                throw new IllegalStateException("Order confirmation failed");
             }
-
         } catch (RuntimeException ex) {
-
             if (cancelPending(orderId)) {
                 try {
                     Boolean released = restTemplate.postForObject(
                         base + "/release?reservationId=" + orderId,
                         internalRequest(), Boolean.class
                     );
-
                     if (!Boolean.TRUE.equals(released)) {
                         log.error("Stock release pending: {}", orderId);
                     }
-
                 } catch (RestClientException releaseError) {
                     log.error("Stock recovery requires retry: {}", orderId);
                 }
@@ -197,11 +225,9 @@ public class OrderController {
                 base + "/confirm?reservationId=" + orderId,
                 internalRequest(), Boolean.class
             );
-
             if (!Boolean.TRUE.equals(confirmed)) {
                 log.error("Reservation confirmation pending: {}", orderId);
             }
-
         } catch (RestClientException ex) {
             log.error("Reservation confirmation requires retry: {}", orderId);
         }
@@ -218,6 +244,48 @@ public class OrderController {
         );
     }
 
+    @GetMapping("/admin/all")
+    public List<Map<String, Object>> listAllOrders() {
+        return jdbcTemplate.queryForList("""
+            SELECT
+                order_id AS "orderId",
+                user_id AS "userId",
+                product_id AS "productId",
+                quantity,
+                status,
+                original_price AS "originalPrice",
+                discount_percentage AS "discountPercentage",
+                unit_price AS "unitPrice",
+                total_amount AS "totalAmount",
+                created_at AS "createdAt"
+            FROM orders
+            ORDER BY created_at DESC
+            """);
+    }
+
+    @PatchMapping("/admin/{orderId}/status")
+    public Map<String, Object> updateOrderStatus(
+            @PathVariable UUID orderId,
+            @RequestBody Map<String, String> body) {
+        String newStatus = body.getOrDefault("status", "").trim().toUpperCase(Locale.ROOT);
+        if (!ALLOWED_ORDER_STATUSES.contains(newStatus)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid order status");
+        }
+
+        int updated = jdbcTemplate.update(
+            "UPDATE orders SET status = ? WHERE order_id = ?",
+            newStatus, orderId
+        );
+        if (updated == 0) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found");
+        }
+
+        return Map.of(
+            "orderId", orderId.toString(),
+            "status", newStatus
+        );
+    }
+
     private boolean cancelPending(UUID orderId) {
         try {
             return jdbcTemplate.update("""
@@ -231,5 +299,3 @@ public class OrderController {
         }
     }
 }
-
-
