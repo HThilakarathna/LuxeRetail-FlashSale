@@ -148,29 +148,23 @@ class UserServiceTests {
         doThrow(new DataAccessResourceFailureException("db")).when(jdbc).execute(anyString());
         assertDoesNotThrow(() -> controller.ensureRoleColumn());
 
-        assertThrows(IllegalArgumentException.class, () ->
-            new JwtService(Base64.getEncoder().encodeToString("short".getBytes(StandardCharsets.UTF_8)))
-        );
+        String shortSecret = Base64.getEncoder().encodeToString("short".getBytes(StandardCharsets.UTF_8));
+        assertThrows(IllegalArgumentException.class, () -> new JwtService(shortSecret));
         Jwt decodedDefault = securityConfig.userJwtDecoder(JWT_SECRET)
             .decode(jwtService.generateToken(UUID.randomUUID().toString(), "user@example.com"));
         assertEquals("CUSTOMER", decodedDefault.getClaimAsString("role"));
 
         JwtDecoder blankDecoder = securityConfig.userJwtDecoder("");
         assertThrows(BadJwtException.class, () -> blankDecoder.decode("any.token.here"));
-        assertThrows(IllegalArgumentException.class, () ->
-            securityConfig.userJwtDecoder(Base64.getEncoder().encodeToString("short".getBytes(StandardCharsets.UTF_8)))
-        );
+        assertThrows(IllegalArgumentException.class, () -> securityConfig.userJwtDecoder(shortSecret));
 
         JwtDecoder decoder = securityConfig.userJwtDecoder(JWT_SECRET);
-        assertThrows(JwtException.class, () -> decoder.decode(signRawToken(
-            UUID.randomUUID().toString(), "GUEST", "luxeretail", "luxeretail-api", 600
-        )));
-        assertThrows(JwtException.class, () -> decoder.decode(signRawToken(
-            "not-a-uuid", "CUSTOMER", "luxeretail", "luxeretail-api", 600
-        )));
-        assertThrows(JwtException.class, () -> decoder.decode(signRawToken(
-            UUID.randomUUID().toString(), "CUSTOMER", "luxeretail", "wrong-aud", 600
-        )));
+        String guestToken = signRawToken(UUID.randomUUID().toString(), "GUEST", "luxeretail", "luxeretail-api", 600);
+        String badSubToken = signRawToken("not-a-uuid", "CUSTOMER", "luxeretail", "luxeretail-api", 600);
+        String wrongAudToken = signRawToken(UUID.randomUUID().toString(), "CUSTOMER", "luxeretail", "wrong-aud", 600);
+        assertThrows(JwtException.class, () -> decoder.decode(guestToken));
+        assertThrows(JwtException.class, () -> decoder.decode(badSubToken));
+        assertThrows(JwtException.class, () -> decoder.decode(wrongAudToken));
 
         Jwt guestJwt = new Jwt("t", Instant.now(), Instant.now().plusSeconds(60),
             Map.of("alg", "HS256"), Map.of("sub", UUID.randomUUID().toString(), "role", "GUEST"));
@@ -187,24 +181,19 @@ class UserServiceTests {
                 .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()))
         );
 
-        assertThrows(ResponseStatusException.class, () -> controller.register(Map.of(
-            "name", "Valid User", "email", "valid@example.com", "password", "short"
-        )));
-        assertThrows(ResponseStatusException.class, () -> controller.register(Map.of(
-            "name", "Valid User", "email", "valid@example.com", "password", "a".repeat(73)
-        )));
+        Map<String, String> shortPwReg = Map.of("name", "Valid User", "email", "valid@example.com", "password", "short");
+        assertThrows(ResponseStatusException.class, () -> controller.register(shortPwReg));
+        Map<String, String> longPwReg = Map.of("name", "Valid User", "email", "valid@example.com", "password", "a".repeat(73));
+        assertThrows(ResponseStatusException.class, () -> controller.register(longPwReg));
         when(jdbc.update(contains("INSERT INTO users"), any(), any(), any(), any(), any()))
             .thenThrow(new DuplicateKeyException("dup"));
-        assertThrows(ResponseStatusException.class, () -> controller.register(Map.of(
-            "name", "Valid User", "email", "valid@example.com", "password", "StrongPass123"
-        )));
+        Map<String, String> dupReg = Map.of("name", "Valid User", "email", "valid@example.com", "password", "StrongPass123");
+        assertThrows(ResponseStatusException.class, () -> controller.register(dupReg));
 
-        assertThrows(ResponseStatusException.class, () -> controller.login(Map.of(
-            "email", "", "password", "StrongPass123"
-        )));
-        assertThrows(ResponseStatusException.class, () -> controller.login(Map.of(
-            "email", "missing@example.com", "password", "StrongPass123"
-        )));
+        Map<String, String> blankLogin = Map.of("email", "", "password", "StrongPass123");
+        assertThrows(ResponseStatusException.class, () -> controller.login(blankLogin));
+        Map<String, String> missingLogin = Map.of("email", "missing@example.com", "password", "StrongPass123");
+        assertThrows(ResponseStatusException.class, () -> controller.login(missingLogin));
 
         UUID regularId = UUID.randomUUID();
         String regularHash = new BCryptPasswordEncoder().encode("StrongPass123");
@@ -238,13 +227,12 @@ class UserServiceTests {
         when(jdbc.queryForList(contains("ORDER BY created_at DESC"))).thenReturn(List.of(Map.of("email", "regular@example.com")));
         assertEquals(1, controller.listAllUsers().size());
 
-        assertThrows(ResponseStatusException.class, () ->
-            controller.updateUserRole(regularId, Map.of("role", "SUPERUSER"), regularJwt)
-        );
+        Map<String, String> roleBad = Map.of("role", "SUPERUSER");
+        assertThrows(ResponseStatusException.class, () -> controller.updateUserRole(regularId, roleBad, regularJwt));
         when(jdbc.update(contains("UPDATE users SET role = ?"), eq("CUSTOMER"), any(UUID.class))).thenReturn(0);
-        assertThrows(ResponseStatusException.class, () ->
-            controller.updateUserRole(UUID.randomUUID(), Map.of("role", "CUSTOMER"), regularJwt)
-        );
+        UUID missingTargetId = UUID.randomUUID();
+        Map<String, String> roleCust = Map.of("role", "CUSTOMER");
+        assertThrows(ResponseStatusException.class, () -> controller.updateUserRole(missingTargetId, roleCust, regularJwt));
     }
 
     private String signRawToken(String sub, String role, String iss, String aud, long ttlSeconds) throws Exception {

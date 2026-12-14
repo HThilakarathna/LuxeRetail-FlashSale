@@ -106,9 +106,8 @@ class OrderServiceTests {
         SecurityConfig config = new SecurityConfig();
         JwtDecoder decoder = config.jwtDecoder(SECRET);
         assertNotNull(decoder);
-        assertThrows(IllegalArgumentException.class, () -> config.jwtDecoder(
-            Base64.getEncoder().encodeToString("short".getBytes(StandardCharsets.UTF_8))
-        ));
+        String shortSecret = Base64.getEncoder().encodeToString("short".getBytes(StandardCharsets.UTF_8));
+        assertThrows(IllegalArgumentException.class, () -> config.jwtDecoder(shortSecret));
 
         Jwt adminJwt = buildJwt(UUID.randomUUID(), "ADMIN");
         assertTrue(

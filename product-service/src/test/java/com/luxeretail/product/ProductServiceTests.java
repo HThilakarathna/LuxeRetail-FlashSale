@@ -146,18 +146,14 @@ class ProductServiceTests {
         when(jdbc.update(anyString(), eq(999))).thenReturn(0);
         assertThrows(ResponseStatusException.class, () -> controller.deleteProduct(999));
 
-        assertThrows(ResponseStatusException.class, () -> controller.createProduct(Map.of(
-            "name", "Valid Name", "price", "10", "category", "   "
-        )));
-        assertThrows(ResponseStatusException.class, () -> controller.createProduct(Map.of(
-            "name", "Valid Name", "price", "10", "description", "d".repeat(2001)
-        )));
-        assertThrows(ResponseStatusException.class, () -> controller.createProduct(Map.of(
-            "name", "Valid Name", "price", "10", "imageUrl", "https://example.com/" + "a".repeat(490)
-        )));
-        assertThrows(ResponseStatusException.class, () -> controller.createProduct(Map.of(
-            "name", "Valid Name", "price", "10", "imageUrl", "//evil.example/img.png"
-        )));
+        Map<String, Object> badCat = Map.of("name", "Valid Name", "price", "10", "category", "   ");
+        assertThrows(ResponseStatusException.class, () -> controller.createProduct(badCat));
+        Map<String, Object> badDesc = Map.of("name", "Valid Name", "price", "10", "description", "d".repeat(2001));
+        assertThrows(ResponseStatusException.class, () -> controller.createProduct(badDesc));
+        Map<String, Object> longImg = Map.of("name", "Valid Name", "price", "10", "imageUrl", "https://example.com/" + "a".repeat(490));
+        assertThrows(ResponseStatusException.class, () -> controller.createProduct(longImg));
+        Map<String, Object> protoImg = Map.of("name", "Valid Name", "price", "10", "imageUrl", "//evil.example/img.png");
+        assertThrows(ResponseStatusException.class, () -> controller.createProduct(protoImg));
         Map<String, Object> missingPrice = new HashMap<>();
         missingPrice.put("name", "Valid Name");
         assertThrows(ResponseStatusException.class, () -> controller.createProduct(missingPrice));
