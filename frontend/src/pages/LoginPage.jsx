@@ -4,6 +4,7 @@ import { loginUser } from '../api/services'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import { extractErrorMessage } from '../utils/format'
+import PasswordInput from '../components/PasswordInput'
 
 export default function LoginPage() {
   const [email, setEmail] = useState('')
@@ -59,16 +60,22 @@ export default function LoginPage() {
             <label htmlFor="login-password" className="form-label">
               Password
             </label>
-            <input
+            <PasswordInput
               id="login-password"
-              type="password"
-              className="field"
               required
               autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Minimum 8 characters"
             />
+          </div>
+          <div style={{ textAlign: 'right', marginTop: -8 }}>
+            <Link
+              to="/forgot-password"
+              style={{ fontSize: 13, color: 'var(--accent-gold-dark)', fontWeight: 600 }}
+            >
+              Forgot password?
+            </Link>
           </div>
 
           <button type="submit" className="btn btn-primary btn-full" disabled={busy}>

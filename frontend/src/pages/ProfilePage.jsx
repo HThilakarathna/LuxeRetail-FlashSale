@@ -3,6 +3,7 @@ import { fetchCurrentUser, updateCurrentUser } from '../api/services'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import { extractErrorMessage, formatDateTime } from '../utils/format'
+import PasswordInput from '../components/PasswordInput'
 
 export default function ProfilePage() {
   const { user, updateUserName, logout } = useAuth()
@@ -89,10 +90,8 @@ export default function ProfilePage() {
             <label htmlFor="prof-cur-pw" className="form-label">
               Current Password (only if changing password)
             </label>
-            <input
+            <PasswordInput
               id="prof-cur-pw"
-              type="password"
-              className="field"
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
             />
@@ -102,10 +101,8 @@ export default function ProfilePage() {
             <label htmlFor="prof-new-pw" className="form-label">
               New Password (min 8 characters)
             </label>
-            <input
+            <PasswordInput
               id="prof-new-pw"
-              type="password"
-              className="field"
               minLength={8}
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}

@@ -594,6 +594,31 @@ img {
   padding-left: 38px;
 }
 
+.password-box {
+  position: relative;
+}
+
+.password-box input {
+  padding-right: 42px;
+}
+
+.password-toggle-btn {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  padding: 4px;
+}
+
+.password-toggle-btn:hover {
+  color: var(--text-primary);
+}
+
 /* Cards & Forms */
 .surface-card {
   background: var(--bg-surface);

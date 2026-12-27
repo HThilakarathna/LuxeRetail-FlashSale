@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { registerUser } from '../api/services'
 import { useToast } from '../context/ToastContext'
 import { extractErrorMessage } from '../utils/format'
+import PasswordInput from '../components/PasswordInput'
 
 export default function RegisterPage() {
   const [form, setForm] = useState({ name: '', email: '', password: '' })
@@ -75,10 +76,8 @@ export default function RegisterPage() {
             <label htmlFor="reg-password" className="form-label">
               Password (8–72 characters)
             </label>
-            <input
+            <PasswordInput
               id="reg-password"
-              type="password"
-              className="field"
               required
               minLength={8}
               maxLength={72}
