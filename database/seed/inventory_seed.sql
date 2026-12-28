@@ -7,5 +7,8 @@ VALUES
     (5, 12),
     (6, 7),
     (7, 45),
-    (8, 9)
+    (8, 9),  
+    (9, 25),
+    (10, 40)
+    
 ON CONFLICT (product_id) DO NOTHING;
