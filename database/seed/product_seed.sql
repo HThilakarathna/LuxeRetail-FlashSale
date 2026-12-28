@@ -8,6 +8,8 @@ VALUES
     (6, '4K OLED Portable Display', 28500.00, 'Displays', 'Ultra-slim 15.6-inch 4K OLED reference monitor with 100% DCI-P3 colour accuracy, single-cable USB-C power/video, and magnetic kickstand.', '/products/display.svg'),
     (7, 'MagSafe Titanium Power Bank', 4900.00, 'Power', '10,000mAh airline-safe magnetic wireless fast charger with precision LED charge indicator and dual-way 30W USB-C Power Delivery.', '/products/powerbank.svg'),
     (8, 'USB-C Condenser Microphone', 9400.00, 'Audio', 'Broadcast-grade cardioid condenser microphone with built-in 24-bit/96kHz DSP preamp, zero-latency headphone monitoring, and shock mount.', '/products/microphone.svg')
+    (9, 'Leather Laptop Sleeve', 5200.00, 'Accessories', 'Slim full-grain leather sleeve with microfiber lining and magnetic closure for 14-inch laptops.', '/products/keyboard.svg'),
+    (10, 'USB-C GaN Charger 100W', 4800.00, 'Power', 'Compact 3-port GaN fast charger supporting 100W laptop delivery with thermal protection.', '/products/powerbank.svg')
 ON CONFLICT (id) DO UPDATE SET
     category = EXCLUDED.category,
     description = EXCLUDED.description,
